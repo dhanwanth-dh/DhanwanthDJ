@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signature Recorder — Dhanwanth DJ</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a0b;
+      color: #f2f2f2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    header {
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(18, 18, 20, 0.8);
+      backdrop-filter: blur(12px);
+    }
+    h1 { font-size: 16px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+    .controls { display: flex; gap: 12px; }
+    button {
+      padding: 8px 16px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: #f2f2f2;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    button:hover { background: #fff; color: #0a0a0b; }
+    button.primary { background: #fff; color: #0a0a0b; }
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #141416 0%, #0a0a0b 100%);
+      touch-action: none;
+    }
+    svg#pad {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      cursor: crosshair;
+    }
+    .status-bar {
+      padding: 8px 24px;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+    }
+    .guide-text {
+      position: absolute;
+      pointer-events: none;
+      color: rgba(255, 255, 255, 0.15);
+      font-size: 20px;
+      font-style: italic;
+      font-family: Georgia, serif;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/perfect-freehand@1.2.2/dist/index.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Signature Recorder &amp; Tool</h1>
+    <div class="controls">
+      <button id="btn-undo">Undo stroke</button>
+      <button id="btn-clear">Clear</button>
+      <button id="btn-preview">Preview animation</button>
+      <button id="btn-export" class="primary">Export JSON</button>
+    </div>
+  </header>
+
+  <div id="canvas-container">
+    <div class="guide-text" id="guide">Draw signature here with pen, mouse, or touch...</div>
+    <svg id="pad" viewBox="0 0 1000 600"></svg>
+  </div>
+
+  <div class="status-bar">
+    <span id="stroke-info">0 strokes recorded</span>
+    <span>Saves to src/data/signature.json</span>
+  </div>
+
+  <script>
+    const pad = document.getElementById('pad');
+    const guide = document.getElementById('guide');
+    const strokeInfo = document.getElementById('stroke-info');
+
+    let strokes = [];
+    let currentStroke = null;
+    let isDrawing = false;
+
+    // Render stroke with perfect-freehand
+    function getSvgPathFromStroke(stroke) {
+      if (!stroke.length) return "";
+      const d = stroke.reduce(
+        (acc, [x0, y0], i, arr) => {
+          const [x1, y1] = arr[(i + 1) % arr.length];
+          acc.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
+          return acc;
+        },
+        ["M", ...stroke[0], "Q"]
+      );
+      d.pop();
+      d.pop();
+      return d.join(" ");
+    }
+
+    function renderStroke(points) {
+      const getStroke = window.perfectFreehand ? window.perfectFreehand.getStroke : null;
+      if (!getStroke) return "";
+      const outline = getStroke(points, {
+        size: 3,
+        thinning: 0.7,
+        smoothing: 0.6,
+        streamline: 0.5,
+        start: { taper: 80 },
+        end: { taper: 120 }
+      });
+      return getSvgPathFromStroke(outline);
+    }
+
+    function updateSvg() {
+      pad.innerHTML = '';
+      strokes.forEach((stroke, idx) => {
+        const pathData = renderStroke(stroke);
+        if (pathData) {
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", pathData);
+          path.setAttribute("fill", "rgba(255, 255, 255, 0.65)");
+          path.setAttribute("id", "stroke-" + idx);
+          pad.appendChild(path);
+        }
+      });
+      strokeInfo.textContent = `${strokes.length} strokes recorded`;
+      guide.style.display = strokes.length === 0 ? 'block' : 'none';
+    }
+
+    function getCoords(e) {
+      const rect = pad.getBoundingClientRect();
+      const scaleX = 1000 / rect.width;
+      const scaleY = 600 / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top) * scaleY;
+      const pressure = e.pressure !== undefined && e.pressure > 0 ? e.pressure : 0.5;
+      return [Number(x.toFixed(1)), Number(y.toFixed(1)), Number(pressure.toFixed(2))];
+    }
+
+    pad.addEventListener('pointerdown', (e) => {
+      isDrawing = true;
+      pad.setPointerCapture(e.pointerId);
+      currentStroke = [getCoords(e)];
+      strokes.push(currentStroke);
+      updateSvg();
+    });
+
+    pad.addEventListener('pointermove', (e) => {
+      if (!isDrawing) return;
+      currentStroke.push(getCoords(e));
+      updateSvg();
+    });
+
+    const endDraw = () => {
+      isDrawing = false;
+      currentStroke = null;
+    };
+    pad.addEventListener('pointerup', endDraw);
+    pad.addEventListener('pointercancel', endDraw);
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      strokes.pop();
+      updateSvg();
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      strokes = [];
+      updateSvg();
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      if (strokes.length === 0) {
+        alert("Draw your signature before exporting!");
+        return;
+      }
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(strokes, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", "signature.json");
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    });
+
+    document.getElementById('btn-preview').addEventListener('click', () => {
+      const paths = pad.querySelectorAll('path');
+      if (paths.length === 0) return;
+      gsap.fromTo(paths, { opacity: 0, scale: 0.95, transformOrigin: "center center" }, {
+        opacity: 1,
+        scale: 1,
+        duration: 1.8,
+        stagger: 0.2,
+        ease: "power2.out"
+      });
+    });
+  </script>
+</body>
+</html>

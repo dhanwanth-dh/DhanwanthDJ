@@ -1,0 +1,11 @@
+node_modules
+dist
+.vercel
+.env*
+*.log
+.DS_Store
+
+# kept on this computer only: original, unblurred screenshots and old files
+src/assets
+debug
+.backup-*
