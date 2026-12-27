@@ -19,6 +19,8 @@ async function visit(name, query, viewport, act, allow = /$^/, { state = 'ready'
   page.on('response', (r) => { if (r.status() >= 400 && !allow.test(r.url())) problems.push(`${r.status()} ${r.url()}`); });
   try {
     await page.setViewport(viewport);
+    // a stand-in for GitHub's list, which only answers 60 anonymous requests an hour
+    await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem('repos', JSON.stringify([{ name: 'A-Repository-With-Quite-A-Long-Name-To-Wrap', html_url: 'https://github.com/dhanwanth-dh', language: 'TypeScript', pushed_at: new Date().toISOString() }])); } catch { /* blank page */ } });
     if (before) await page.evaluateOnNewDocument(before);
     await page.goto(URL_ + query, { waitUntil: 'load', timeout: 20000 });
     await page.waitForSelector(`.app.${state}`, { timeout: 15000 });
@@ -144,6 +146,13 @@ const jobs = [
       return r.right > innerWidth + 1 || r.left < -1 || (b && r.right > b.right + 1);
     }).map((e) => e.textContent.slice(0, 20) || e.className).slice(0, 4).join(', '));
     const found = [];
+    // text cut short, or two pieces of text on top of each other
+    const clash = async (where, sel) => { const c = await p.evaluate((q) => {
+      const l = [...document.querySelectorAll(q)].filter((e) => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden'), out = [];
+      l.forEach((a, i) => { if (a.scrollWidth > a.clientWidth + 1 && getComputedStyle(a).overflow === 'hidden') out.push(`"${a.textContent}" is cut`);
+        l.slice(i + 1).forEach((b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) out.push(`"${a.textContent}" over "${b.textContent}"`); }); });
+      return out.join(', ');
+    }, sel); if (c) found.push(`${where}: ${c}`); };
     const look = async (where) => { const c = await cut(); if (c) found.push(`${where}: ${c}`); };
     await wait(900); await look('project');
     for (const n of ['Selected', 'About', 'Contact']) {
@@ -151,7 +160,11 @@ const jobs = [
       if (n === 'Selected' && await p.$eval('.menu', (e) => e.scrollHeight > e.clientHeight + 1)) found.push('the menu does not fit');
       await p.evaluate((t) => [...document.querySelectorAll('.menu nav button')].find((b) => b.textContent === t).click(), n); await wait(450); await look(n);
     }
-    await p.click('.box .pill'); await wait(300);
+    await p.click('.box .pill'); await wait(500);
+    for (let i = 0; i < 9; i++) { await clash('flight', '.now-i, .now-t, .now-txt .small, .flyright .small, .skip, .flyright .solid'); await p.keyboard.press('PageUp'); await wait(260); }
+    await look('flight');
+    await p.evaluate(() => document.querySelector('.mark').click()); await until(p, () => !document.querySelector('.app.away')); await wait(700);
+    await clash('home', '.role-sm, .start, .menu-btn, .mark'); await look('home');
     await p.keyboard.press('End');
     await until(p, () => Math.abs(document.querySelector('#contact').getBoundingClientRect().bottom - innerHeight) < 2); await wait(300); await look('story');
     ok(`${width}x${height}: everything fits`, !found.length, found.join(' | '));

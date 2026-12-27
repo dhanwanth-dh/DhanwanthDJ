@@ -190,10 +190,15 @@ export class Engine {
     }
     // the works themselves, in order, one after another along the path
     this.firstCard = nPortrait + STRAYS;
+    // on an upright screen the cards are made to fit its width and step up and down instead of left and right
+    const { innerWidth: iw, innerHeight: ih } = window;
+    const across = matchMedia('(pointer: coarse)').matches ? Math.min(iw, ih) / Math.max(iw, ih) : iw / ih;
+    const upright = across < 1, size = Math.min(1, across * 1.36);
     works.forEach((w, n) => {
       const i = this.firstCard + n, d = FIRST + n * GAP + REACH, side = n % 2 ? 1 : -1;
-      const x = pathX(d - REACH) + side * (0.6 + rnd() * 1.7), y = pathY(d - REACH) + (rnd() - 0.4) * 1.5;
-      const width = 4.4 + rnd() * 0.8;
+      const aside = 0.6 + rnd() * 1.7, up = rnd();
+      const x = pathX(d - REACH) + (upright ? side * 0.1 : side * aside), y = pathY(d - REACH) + (upright ? 0.65 + side * (0.75 + up * 0.5) : (up - 0.4) * 1.5);
+      const width = (4.4 + rnd() * 0.8) * size;
       home.set([(rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, 0, 0], i * 4);
       place(i, x, y, -d, width);
       info.set([n, w.aspect, w.lum, 2], i * 4);
@@ -560,7 +565,7 @@ export class Engine {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
-    u.uDim.value = Math.max(this.boxed * (this.box.project || focus.t > 0.1 ? 0 : 1), reading * 1.5);
+    u.uDim.value = Math.max(this.boxed * (this.box.project || focus.t > 0.1 ? 0 : 1), reading * (this.wide ? 1.5 : 1.8));
     // the portrait answers the pointer
     (u.uTilt.value as THREE.Vector2).set(-p.sx * 0.09, -p.sy * 0.05);
     const reach = -PORTRAIT_Z * Math.tan((FOV * Math.PI) / 360);

@@ -46,6 +46,7 @@ export function Hero({ hidden, onExplore }: { hidden: boolean; onExplore: () => 
     <section className="hero" inert={hidden ? '' : undefined}>
       <div className="hero-row">
         <p className="lead">{site.intro}</p>
+        <p className="role-sm">{site.role.replace('AI ', 'AI\u00a0')}</p>
         <button type="button" className="start" onClick={onExplore} aria-label="Explore the work"><span>Explore the work</span><i><Down /></i></button>
       </div>
       <h1 className="bigname" aria-label={site.name}>

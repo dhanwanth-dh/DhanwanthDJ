@@ -99,7 +99,7 @@ export function AboutView({ works, onClose, onPick, onContact, onStory }: { work
           <div><p className="small">Elsewhere</p><p><Socials /></p></div>
           <div><p className="small">Contact</p><p><button type="button" className="inline" onClick={onContact}>Send me a message</button></p></div>
         </div>
-        <p className="body">There is more: <button type="button" className="inline" onClick={onStory}>experience, skills and certificates</button>, or <a href={profile.resume} target="_blank" rel="noopener">my resume</a>.</p>
+        <p className="body">There is more: <a href="/#me" onClick={(e) => { e.preventDefault(); onStory(); }}>experience, skills and certificates</a>, or <a href={profile.resume} target="_blank" rel="noopener">my resume</a>.</p>
         <Cta onContact={onContact} className="last" />
       </div>
     </>
